@@ -115,7 +115,23 @@ input[type=range]{flex:1;accent-color:var(--ember);min-width:140px}
 #confetti span{position:absolute;top:-40px;font-size:28px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 #hint{position:absolute;left:10px;bottom:10px;font-size:11px;color:var(--dim);pointer-events:none}
-@media (max-width:640px){.sbudget{font-size:16px}.sname{font-size:12px}.roster{max-height:44px}.info .em{font-size:30px}#apanel{padding:10px}.btn{font-size:16px;padding:10px 18px}.cols{grid-template-columns:1fr}#hint{display:none}}
+/* güç karşılaştırma çubuğu */
+#powerbar{position:relative;display:flex;height:34px;border-radius:17px;overflow:hidden;background:#222;border:2px solid #2b2f38;box-shadow:0 4px 16px rgba(0,0,0,.45)}
+#pb-left{background:linear-gradient(90deg,#ff5a36,#ff8a5c);transition:width .6s;height:100%}
+#pb-right{background:linear-gradient(90deg,#5ab0ff,#2f7de1);flex:1;height:100%}
+#pb-text{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:700;font-family:'JetBrains Mono',monospace;text-shadow:0 1px 3px rgba(0,0,0,.8);pointer-events:none}
+.pbwrap{margin:0 0 10px}
+.pbnames{display:flex;justify-content:space-between;gap:8px;font-family:'Anton',sans-serif;font-size:13px;letter-spacing:1px;margin:0 6px 4px}
+.pbnames .l{color:#ff7a5c}.pbnames .r{color:#6fb6ff;text-align:right}
+.pbnames span{max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bpbar{position:absolute;left:8px;right:8px;bottom:10px;max-width:560px;margin:0 auto;pointer-events:none}
+#bpbar #powerbar{height:28px;border-radius:14px}
+#bpbar #pb-text{font-size:13px}
+/* grup tooltip */
+#tooltip{position:fixed;z-index:20;display:none;pointer-events:none;background:rgba(21,23,28,.95);border:2px solid var(--line);border-radius:10px;padding:7px 11px;font-size:12.5px;line-height:1.55;color:var(--bone);box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
+#tooltip b.tt{font-family:'Anton',sans-serif;font-weight:400;font-size:15px;letter-spacing:.5px}
+#tooltip .own{font-size:11px;color:var(--dim)}
+@media (max-width:640px){#bpbar{right:8px;left:8px;bottom:52px;max-width:none}.sbudget{font-size:16px}.sname{font-size:12px}.roster{max-height:44px}.info .em{font-size:30px}#apanel{padding:10px}.btn{font-size:16px;padding:10px 18px}.cols{grid-template-columns:1fr}#hint{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -155,6 +171,7 @@ input[type=range]{flex:1;accent-color:var(--ember);min-width:140px}
       <div class="hbar rival" id="hbA"><div class="sname"></div><div class="track"><div class="fill"></div></div><div class="cnt"></div></div>
     </div>
     <div id="countdown"></div>
+    <div id="bpbar" class="pbwrap"><div class="pbnames"><span class="l"></span><span class="r"></span></div></div>
     <div id="bctrl">
       <button class="btn sm on" data-sp="1">1x</button><button class="btn sm" data-sp="2">2x</button><button class="btn sm" data-sp="4">4x</button>
       <button class="btn sm" id="btnCam">🎥 Kamera</button>
@@ -164,6 +181,7 @@ input[type=range]{flex:1;accent-color:var(--ember);min-width:140px}
   <div id="winner" class="panel hidden"></div>
   <div id="hint">🖱️ Sürükle: döndür · Tekerlek/iki parmak: yakınlaştır · Sağ tık: kaydır</div>
 </div>
+<div id="tooltip"></div>
 <div id="confetti"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -423,14 +441,21 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 $('#c3d').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-(function () {
+// 1) ATMOSFER: gün batımı gökyüzü, sis
+function setupAtmosphere(scene, renderer) {
+  // gökyüzü: tepede kızıl-mor, ufukta sıcak gün batımı (düz renk yerine degrade; ufuk çizgisi görünmesin)
   const c = document.createElement('canvas'); c.width = 2; c.height = 256;
   const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#0b0c12'); gr.addColorStop(0.5, '#1d1a2a'); gr.addColorStop(0.78, '#4a2a28'); gr.addColorStop(1, '#7a3a20');
+  gr.addColorStop(0, '#8a4a5e'); gr.addColorStop(0.45, '#d98a5c'); gr.addColorStop(0.62, '#f2b774'); gr.addColorStop(1, '#f2b774');
   g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
-})();
-scene.fog = new THREE.Fog(0x2a1c20, 70, 160);
+  scene.fog = new THREE.FogExp2(0xe8b27a, 0.006);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+}
+setupAtmosphere(scene, renderer);
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 500);
 camera.position.set(0, 6, 16);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -438,16 +463,17 @@ controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 4; controls.maxDistance = 120;
 controls.target.set(0, 2, 0);
 
-scene.add(new THREE.HemisphereLight(0xffeedd, 0x2a3040, 1.1));
-const sun = new THREE.DirectionalLight(0xfff0dd, 2.2);
-sun.position.set(18, 34, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 120 });
+scene.add(new THREE.HemisphereLight(0xffe6c0, 0x3a4a2a, 0.7));
+const sun = new THREE.DirectionalLight(0xffd199, 2.2);
+sun.position.set(-30, 40, 20); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 150 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun);
-const rimL = new THREE.DirectionalLight(0xff5030, 0.9); rimL.position.set(-25, 10, -18); scene.add(rimL);
-const rimR = new THREE.DirectionalLight(0x4a9eff, 0.9); rimR.position.set(25, 10, -18); scene.add(rimR);
-const spot = new THREE.SpotLight(0xffe2a8, 120, 40, 0.42, 0.5, 1.3);
-spot.position.set(0, 14, 5); spot.target.position.set(0, 1, 0); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024);
+const rimL = new THREE.DirectionalLight(0xff5030, 0.45); rimL.position.set(-25, 10, -18); scene.add(rimL);
+const rimR = new THREE.DirectionalLight(0x4a9eff, 0.45); rimR.position.set(25, 10, -18); scene.add(rimR);
+// merkeze sıcak spot ışık
+const spot = new THREE.SpotLight(0xffe08a, 80, 40, Math.PI / 5, 0.6);
+spot.position.set(0, 20, 0); spot.target.position.set(0, 0, 0);
 scene.add(spot, spot.target);
 
 function canvasTex(w, h, draw, rep) {
@@ -985,14 +1011,44 @@ function crowdProto(a) {
   c = { parts: parts, h: size.y * s }; CPROTO.set(a.name, c); return c;
 }
 const CMAT = new THREE.Matrix4(), CQ = new THREE.Quaternion(), CE = new THREE.Euler(), CV = new THREE.Vector3(), CS = new THREE.Vector3();
-// n hayvan için sık düzen: x = bakış yönü (derinlik), z = genişlik
-function formation(n, s) {
-  const dx = 1.75 * s, dz = 1.15 * s, L = Math.max(1, Math.round(Math.sqrt(n * dx / dz))), depth = Math.ceil(n / L), slots = [];
-  for (let i = 0; i < n; i++) {
-    const row = Math.floor(i / L), col = i % L, inRow = Math.min(L, n - row * L);
-    slots.push({ x: (row - (depth - 1) / 2) * dx + rand(-0.12, 0.12) * s, z: (col - (inRow - 1) / 2) * dz + (row % 2 ? 0.25 : -0.25) * dz + rand(-0.12, 0.12) * s, ry: rand(-0.12, 0.12) });
+// 3) FORMASYON: düzenli dizilim (rastgele saçılma yok). Dönen [{x, z}]
+function gridFormation(count, spacing = 0.6, columns = 10) {
+  const pts = [], rows = Math.ceil(count / columns);
+  for (let i = 0; i < count; i++) {
+    const r = Math.floor(i / columns), c = i % columns, inRow = Math.min(columns, count - r * columns);
+    pts.push({ x: (c - (inRow - 1) / 2) * spacing, z: (r - (rows - 1) / 2) * spacing });
   }
-  return { slots: shuffle(slots), rx: depth * dx / 2 + 0.7 * s, rz: L * dz / 2 + 0.6 * s };
+  return pts;
+}
+function arcFormation(count, radius = 5, arc = Math.PI * 0.8, rowGap = 0.7, perRow = 25) {
+  const pts = [];
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / perRow), idx = i % perRow, inRow = Math.min(perRow, count - row * perRow);
+    const a = inRow > 1 ? -arc / 2 + (arc * idx) / (inRow - 1) : 0, r = radius + row * rowGap;
+    pts.push({ x: Math.sin(a) * r, z: Math.cos(a) * r });
+  }
+  return pts;
+}
+// n hayvan için sık düzen: x = bakış yönü (derinlik), z = genişlik
+// kind 'grid' (platformlarda ızgara) veya 'arc' (savaşta düşmana bakan yay)
+function formation(n, s, kind) {
+  const dx = 1.75 * s, dz = 1.15 * s, L = Math.max(1, Math.round(Math.sqrt(n * dx / dz))), depth = Math.ceil(n / L), slots = [];
+  let rx, rz;
+  if (kind === 'arc' && L >= 3) {
+    const R = Math.max(L * dz / (Math.PI * 0.72), 2.2 * s + dx), per = L;
+    const pts = arcFormation(n, R, Math.PI * 0.72 * Math.min(1, (L - 1) / Math.max(1, per - 1)), dx, per);
+    let x0 = 1e9, x1 = -1e9, z1 = 0;
+    for (const p of pts) { const x = R + (depth - 1) * dx / 2 - p.z; slots.push({ x: x, z: p.x, ry: Math.atan2(-p.x, R) * 0.6 }); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z1 = Math.max(z1, Math.abs(p.x)); }
+    const mid = (x0 + x1) / 2; for (const sl of slots) sl.x -= mid;
+    rx = (x1 - x0) / 2 + 0.8 * s; rz = z1 + 0.6 * s;
+  } else {
+    const pts = gridFormation(n, 1, L);
+    for (const p of pts) slots.push({ x: p.z * dx, z: p.x * dz, ry: 0 });
+    rx = depth * dx / 2 + 0.8 * s; rz = L * dz / 2 + 0.6 * s;
+  }
+  // ölümler arkadan öne doğru düzenli olsun: ön sıra (büyük x) en son
+  slots.sort((a, b) => a.x - b.x || a.z - b.z);
+  return { slots: slots, rx: rx, rz: rz };
 }
 class Crowd {
   constructor(a, n, s, lay, mode, delay) {
@@ -1059,13 +1115,42 @@ function updPuffs(dt) {
   puffMesh.count = puffs.length; puffMesh.instanceMatrix.needsUpdate = true;
 }
 
+// 2) GRUP ZEMİNİ: renkli çerçeveli pad + hover parlaması
+const PADCOL = { player: 0xff5a36, ai: 0x2f7de1 };
+function createGroupPad(width, depth, colorHex) {
+  const group = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(width, 0.15, depth), new THREE.MeshStandardMaterial({ color: 0x1b1b22, roughness: 0.9 }));
+  base.receiveShadow = true; base.userData.pad = group;
+  group.add(base);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry), new THREE.LineBasicMaterial({ color: colorHex }));
+  group.add(edges);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0, depthWrite: false }));
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.09;
+  group.add(glow);
+  group.userData.glow = glow; group.userData.base = base; group.userData.edges = edges; group.userData.w = width; group.userData.d = depth;
+  return group;
+}
+function setPadSize(pad, w, d) {
+  if (Math.abs(pad.userData.w - w) < 1e-3 && Math.abs(pad.userData.d - d) < 1e-3) return;
+  pad.userData.w = w; pad.userData.d = d;
+  const base = pad.userData.base, glow = pad.userData.glow, edges = pad.userData.edges;
+  base.geometry.dispose(); base.geometry = new THREE.BoxGeometry(w, 0.15, d);
+  edges.geometry.dispose(); edges.geometry = new THREE.EdgesGeometry(base.geometry);
+  glow.geometry.dispose(); glow.geometry = new THREE.PlaneGeometry(w, d);
+}
+function groupInfo(g, side, alive) {
+  const q = alive == null ? g.qty : alive;
+  return { ad: g.emoji + ' ' + g.name + ' ×' + q + (alive != null && alive !== g.qty ? ' / ' + g.qty : ''), sahip: nameOf(side), guc: q * g.power, can: q * g.power * 4, saldiri: g.power, hiz: g.speed, side: side };
+}
+const hoverPads = [];
+
 // ---------- platformlar (her grup bir kalabalık) ----------
 const CELL = 4.8, PIN = 6.2;
 const plats = { player: null, ai: null };
 let platCols = 2, platRows = 2, stageHalf = { x: 18, z: 6 };
 const signNames = { player: "Ertuğrul'un Ordusu", ai: "Selim'in Ordusu" };
 function clearPlatforms() {
-  for (const s of ['player', 'ai']) { const p = plats[s]; if (!p) continue; for (const c of p.crowds) stage.remove(c.group); for (const l of p.labels) stage.remove(l); p.crowds = []; p.labels = []; p.n = 0; }
+  for (const s of ['player', 'ai']) { const p = plats[s]; if (!p) continue; for (const c of p.crowds) stage.remove(c.group); for (const l of p.labels) stage.remove(l); for (const q of p.pads || []) { stage.remove(q); const k = hoverPads.indexOf(q); if (k >= 0) hoverPads.splice(k, 1); } p.crowds = []; p.labels = []; p.pads = []; p.n = 0; }
   if (showCrowd) { stage.remove(showCrowd.group); showCrowd = null; }
 }
 function buildPlatforms(per) {
@@ -1081,7 +1166,7 @@ function buildPlatforms(per) {
     const bar = (sx, sz, x, z) => { const m = new THREE.Mesh(GEO.box, rm); m.scale.set(sx, 0.1, sz); m.position.set(x, 0.42, z); g.add(m); };
     bar(w + 0.1, 0.14, 0, d / 2); bar(w + 0.1, 0.14, 0, -d / 2); bar(0.14, d + 0.1, w / 2, 0); bar(0.14, d + 0.1, -w / 2, 0);
     const sign = makeTextSprite(1.0 + w * 0.04); sign.position.set(0, 1.9, -d / 2 - 0.1); g.add(sign); setText(sign, signNames[side], TEAMCSS[side]);
-    plats[side] = { g: g, sign: sign, crowds: [], labels: [], n: 0, w: w, d: d };
+    plats[side] = { g: g, sign: sign, crowds: [], labels: [], pads: [], n: 0, w: w, d: d };
   }
   stageHalf = { x: PIN + w, z: d / 2 };
 }
@@ -1121,8 +1206,13 @@ function sendToPlatform(side, g) {
   setText(showLabel, '', '#fff', false);
   const PL = plats[side], i = PL.n++, to = slotPos(side, i), s = platScale(g);
   const crowd = new Crowd(g, g.qty, s, formation(g.qty, s), 'drop', 0.5);
-  crowd.group.position.set(to.x, 0.4, to.z); crowd.group.rotation.y = side === 'player' ? 0 : Math.PI; stage.add(crowd.group); PL.crowds.push(crowd);
-  const lab = makeTextSprite(0.55); setText(lab, g.emoji + ' ×' + g.qty, TEAMCSS[side]); lab.position.set(to.x, 0.4 + crowd.h + 0.9, to.z - crowd.rz * 0.6); stage.add(lab); PL.labels.push(lab);
+  // grup zemini: formasyona göre boyutlanır, hücreyi aşmaz
+  const pw = Math.min(CELL - 0.35, Math.max(2.4, 2 * crowd.rx + 0.35)), pd = Math.min(CELL - 0.35, Math.max(2.4, 2 * crowd.rz + 0.35));
+  const pad = createGroupPad(pw, pd, PADCOL[side]); pad.position.set(to.x, 0.4 + 0.075, to.z); stage.add(pad); PL.pads.push(pad); hoverPads.push(pad);
+  pad.userData.info = groupInfo(g, side); pad.userData.group = g; pad.userData.side = side;
+  const top = 0.4 + 0.15;
+  crowd.group.position.set(to.x, top, to.z); crowd.group.rotation.y = side === 'player' ? 0 : Math.PI; stage.add(crowd.group); PL.crowds.push(crowd);
+  const lab = makeTextSprite(0.55); setText(lab, g.emoji + ' ×' + g.qty, TEAMCSS[side]); lab.position.set(to.x, top + crowd.h + 0.9, to.z - crowd.rz * 0.6); stage.add(lab); PL.labels.push(lab);
   if (!m) return;
   lab.visible = false;
   const from = new THREE.Vector3(0, 0.87, 0), ry0 = m.rotation.y, ry1 = side === 'player' ? -0.6 : Math.PI + 0.6;
@@ -1275,6 +1365,25 @@ function renderChoice(el, g, owner, reason) {
   $('#btnTake').onclick = () => { el.innerHTML = ''; assignGroup(owner, 0); setTurn(null); strip(g.emoji + ' ' + g.name + ' ×' + g.qty + ' → ' + nameOf(owner) + ' aldı (ücretsiz).', owner); nextBtn(); };
   $('#btnGive').onclick = () => { el.innerHTML = ''; assignGroup(other(owner), 0); setTurn(null); strip(g.emoji + ' ' + g.name + ' ×' + g.qty + ' → ' + nameOf(other(owner)) + "'na bırakıldı.", other(owner)); nextBtn(); };
 }
+// 5) GÜÇ ÇUBUĞU
+function powerBarHTML(id) {
+  return '<div class="pbwrap" id="' + id + '"><div class="pbnames"><span class="l"></span><span class="r"></span></div><div id="powerbar"><div id="pb-left"></div><div id="pb-right"></div><span id="pb-text"></span></div></div>';
+}
+function mountPowerBar(id) {
+  // sayfada tek #powerbar olsun: aktif olan kapsayıcıya taşı
+  const host = $('#' + id); let bar = $('#powerbar');
+  if (!bar) { host.insertAdjacentHTML('beforeend', '<div id="powerbar"><div id="pb-left"></div><div id="pb-right"></div><span id="pb-text"></span></div>'); bar = $('#powerbar'); }
+  else if (bar.parentElement !== host) host.appendChild(bar);
+  if (ST) { host.querySelector('.pbnames .l').textContent = nameOf('player'); host.querySelector('.pbnames .r').textContent = nameOf('ai'); }
+}
+function updatePowerBar(leftPower, rightPower) {
+  const L = $('#pb-left'); if (!L) return;
+  leftPower = Math.max(0, Math.round(leftPower)); rightPower = Math.max(0, Math.round(rightPower));
+  const total = leftPower + rightPower || 1;
+  L.style.width = (leftPower / total) * 100 + '%';
+  $('#pb-text').textContent = leftPower + '  vs  ' + rightPower;
+}
+function armyPower(o) { return B.units.filter(u => u.side === o).reduce((s, u) => s + (u.alive ? aliveCount(u) * u.power : 0), 0); }
 function armyStats(o) { const idx = ST.owner.map((x, i) => x === o ? i : -1).filter(i => i >= 0); return { idx: idx, qty: idx.reduce((s, i) => s + ST.groups[i].qty, 0), val: idx.reduce((s, i) => s + ST.groups[i].value, 0) }; }
 function showReview() {
   phase = 'review'; setTurn(null);
@@ -1282,8 +1391,9 @@ function showReview() {
   const col = o => { const a = armyStats(o); return '<div class="col ' + cls(o) + '"><h4>' + esc(nameOf(o)) + '</h4><div class="msg" style="text-align:left;margin:0 0 4px">' + a.idx.length + ' grup · ' + a.qty + ' hayvan · ⭐ ' + a.val + ' güç · kalan 💰 ' + ST.budget[o] + ' TL</div>' +
     (a.idx.length > 6 ? [] : a.idx).map(i => { const g = ST.groups[i]; return '<div class="line"><span>' + g.emoji + ' ' + esc(g.name) + ' ×' + g.qty + '</span><span>' + g.value + ' güç</span></div>'; }).join('') + '</div>'; };
   const r = $('#review'); r.classList.remove('hidden');
-  r.innerHTML = '<h3 class="anton center" style="margin:0 0 8px;font-weight:400;color:#f2b705">ORDULAR HAZIR — TOPLU GÖRÜNÜM</h3><div class="cols">' + col('player') + col('ai') + '</div><div class="btnrow"><button class="btn big" id="btnFight">⚔️ KAPIŞ!</button></div>';
+  r.innerHTML = '<h3 class="anton center" style="margin:0 0 8px;font-weight:400;color:#f2b705">ORDULAR HAZIR — TOPLU GÖRÜNÜM</h3>' + powerBarHTML('rpbar') + '<div class="cols">' + col('player') + col('ai') + '</div><div class="btnrow"><button class="btn big" id="btnFight">⚔️ KAPIŞ!</button></div>';
   $('#btnFight').onclick = startBattle;
+  mountPowerBar('rpbar'); updatePowerBar(armyStats('player').val, armyStats('ai').val);
   stageCam('review', 1.4);
 }
 
@@ -1300,14 +1410,17 @@ function planSide(pre, lh) {
 function createUnit(side, g, pre, lh) {
   const s = pre.s, lay = pre.lay, crowd = new Crowd(g, g.qty, s, lay, 'none'), root = crowd.group;
   root.rotation.y = side === 'player' ? 0 : Math.PI; battleGroup.add(root);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: TEAM[side], transparent: true, opacity: 0.16, depthWrite: false }));
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 48), new THREE.MeshBasicMaterial({ color: TEAM[side], transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
-  for (const m of [disc, ring]) { m.rotation.x = -Math.PI / 2; m.scale.set(lay.rx * 1.12, lay.rz * 1.12, 1); root.add(m); }
-  disc.position.y = 0.02; ring.position.y = 0.04;
+  // grup zemini (savaşta daha silik): yerel x = derinlik
+  const pad = createGroupPad(2 * lay.rx * 1.04, 2 * lay.rz * 1.04, PADCOL[side]);
+  pad.position.y = -0.075 + 0.03; pad.userData.base.material = new THREE.MeshStandardMaterial({ color: 0x1b1b22, roughness: 0.9, transparent: true, opacity: 0.38 });
+  pad.userData.edges.material.transparent = true; pad.userData.edges.material.opacity = 0.7;
+  root.add(pad); hoverPads.push(pad); pad.userData.unit = null;
+  const disc = pad, ring = pad.userData.edges;
   const label = makeTextSprite(lh); battleGroup.add(label);
   const bar = makeBar(lh * 3.4); battleGroup.add(bar);
-  const u = { side: side, g: g, s: s, hpMax: g.qty * g.power * 4, hp: g.qty * g.power * 4, power: g.power, speed: g.speed, root: root, crowd: crowd, ring: ring, disc: disc, label: label, bar: bar,
+  const u = { pad: pad, side: side, g: g, s: s, hpMax: g.qty * g.power * 4, hp: g.qty * g.power * 4, power: g.power, speed: g.speed, root: root, crowd: crowd, ring: ring, disc: disc, label: label, bar: bar,
     target: null, cd: rand(0, 0.6), dealt: 0, kills: 0, alive: true, radius: (lay.rx + lay.rz) / 2, rx: lay.rx, rz: lay.rz, lunge: 0, hit: 0, moving: false, shownAlive: -1, hTop: crowd.h + 0.5, lh: lh };
+  pad.userData.unit = u; pad.userData.side = side; pad.userData.info = groupInfo(g, side);
   updUnit(u); return u;
 }
 function updUnit(u) {
@@ -1318,6 +1431,7 @@ function updUnit(u) {
     u.root.updateMatrixWorld(true);
     u.crowd.setAlive(u.hp <= 0 ? 0 : ac, sl => puff(u.root.localToWorld(new THREE.Vector3(sl.x, 0.4 * u.s, sl.z)), 1));
   }
+  u.pad.userData.info = groupInfo(u.g, u.side, u.hp <= 0 ? 0 : ac);
 }
 function dmgText(u, dmg, crit) {
   if (fx.length > 40) return;
@@ -1325,13 +1439,13 @@ function dmgText(u, dmg, crit) {
   const p = u.root.position.clone(); p.y = u.hTop + u.lh * kk * 1.4; p.x += rand(-0.4, 0.4) * u.rx; p.z += rand(-0.4, 0.4) * u.rz - u.radius * 0.3; sp.position.copy(p); scene.add(sp);
   fx.push({ o: sp, v: new THREE.Vector3(0, 1.6, 0), life: 1.0, max: 1.0, text: true });
 }
-function clearFx() { for (const f of fx) { scene.remove(f.o); if (f.o.material.map) f.o.material.map.dispose(); f.o.material.dispose(); } fx.length = 0; puffs.length = 0; puffMesh.count = 0; }
+function clearFx() { for (const f of fx) { scene.remove(f.o); if (f.o.material.map) f.o.material.map.dispose(); f.o.material.dispose(); } fx.length = 0; puffs.length = 0; puffMesh.count = 0; if (typeof dust !== 'undefined') dust.clear(); }
 function startBattle() {
-  phase = 'battle';
+  phase = 'battle'; hoverClear(); hoverPads.length = 0;
   $('#review').classList.add('hidden'); $('#auction').classList.add('hidden'); $('#winner').classList.add('hidden'); $('#confetti').innerHTML = '';
   stage.visible = false; spot.visible = false; battleGroup.clear(); clearFx(); viewShift(0);
   const asp = innerWidth / innerHeight, speed = B ? B.speed : 1;
-  const armies = ['player', 'ai'].map(side => { const idx = armyStats(side).idx, n = idx.length; return { side: side, idx: idx, pre: idx.map(gi => { const s = unitScale(ST.groups[gi], n); return { s: s, lay: formation(ST.groups[gi].qty, s) }; }) }; });
+  const armies = ['player', 'ai'].map(side => { const idx = armyStats(side).idx, n = idx.length; return { side: side, idx: idx, pre: idx.map(gi => { const s = unitScale(ST.groups[gi], n); return { s: s, lay: formation(ST.groups[gi].qty, s, 'arc') }; }) }; });
   const total = armies.reduce((t, A) => t + A.idx.reduce((q, gi) => q + ST.groups[gi].qty, 0), 0);
   crowdShadow = total <= 320;
   let lh = 1, dist = 24, ex = 0, ez = 0;
@@ -1350,12 +1464,13 @@ function startBattle() {
   }
   B = { auto: true, curDist: dist, units: units, time: 0, speed: speed, over: false, countdown: 3, dist: dist, ex: ex, ez: ez, lh: lh, total: total };
   arena.scale.set(Math.max(34, ex * 1.2), Math.max(26, ez + 12), 1);
-  decorG.scale.setScalar(Math.max(1, ex / 28)); scene.fog.near = Math.max(70, dist * 1.8); scene.fog.far = Math.max(160, dist * 3.6);
+  decorG.scale.setScalar(Math.max(1, ex / 28)); scene.fog.density = 0.006 * Math.min(1, 30 / dist);
   sun.shadow.camera.left = -Math.max(50, ex + 6); sun.shadow.camera.right = Math.max(50, ex + 6); sun.shadow.camera.top = Math.max(50, ez + 6); sun.shadow.camera.bottom = -Math.max(50, ez + 6); sun.shadow.camera.updateProjectionMatrix();
   controls.maxDistance = Math.max(120, dist * 2.2);
   for (const o of ['player', 'ai']) $(o === 'player' ? '#hbP' : '#hbA').querySelector('.sname').textContent = nameOf(o);
   $('#battle').classList.remove('hidden');
-  battleCam(1.6); updHud();
+  mountPowerBar('bpbar');
+  startBattleCamera(camera, 0.7); addShake(0.6); updHud();
 }
 function battleCam(d) { if (!B) return; flyTo([0, B.dist * 0.64, B.dist * 0.77], [0, 0, 0], d || 1); }
 function updHud() {
@@ -1366,6 +1481,7 @@ function updHud() {
     el.querySelector('.cnt').textContent = us.reduce((s, u) => s + (u.alive ? aliveCount(u) : 0), 0) + ' hayvan ayakta · ' + us.filter(u => u.alive).length + ' grup';
   }
   $('#btime').textContent = Math.floor(B.time) + ' sn';
+  updatePowerBar(armyPower('player'), armyPower('ai'));
 }
 function nearestEnemy(u) {
   let best = null, bd = 1e9;
@@ -1377,7 +1493,9 @@ function attack(u, t) {
   const dmg = Math.max(1, Math.round(aliveCount(u) * u.power * 0.35 * dpsF * rand(0.8, 1.2) * (crit ? 1.5 : 1)));
   const real = Math.min(dmg, t.hp); t.hp -= real; u.dealt += real; u.lunge = 0.35; t.hit = 0.25;
   dmgText(t, dmg, crit);
-  if (t.hp <= 0) { t.hp = 0; t.alive = false; u.kills++; t.ring.material.opacity = 0.12; t.disc.visible = false; t.label.visible = false; t.bar.visible = false; }
+  dust.burst(t.root.position.x + rand(-0.5, 0.5) * t.rx, t.root.position.z + rand(-0.5, 0.5) * t.rz, t.crowd.s > 0.5 ? 7 : 4, 0.8 + t.s);
+  if (crit) hitShake(0.22); else if (u.power >= 25 || aliveCount(u) >= 25) hitShake(0.1);
+  if (t.hp <= 0) { t.hp = 0; t.alive = false; u.kills++; t.ring.material.opacity = 0.15; t.pad.userData.base.material.opacity = 0.2; t.label.visible = false; t.bar.visible = false; }
   updUnit(t);
 }
 function battleStep(dt) {
@@ -1400,7 +1518,8 @@ function battleStep(dt) {
       const want = Math.atan2(-dz, dx), cur = u.root.rotation.y, df = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
       u.root.rotation.y = cur + df * Math.min(1, h * 6);
       const reach = u.radius + t.radius + 0.5;
-      if (dist > reach) { const mv = Math.min((2.2 + u.speed * 1.1) * h, dist - reach); u.root.position.x += dx / dist * mv; u.root.position.z += dz / dist * mv; u.moving = true; }
+      if (dist > reach) { const mv = Math.min((2.2 + u.speed * 1.1) * h, dist - reach); u.root.position.x += dx / dist * mv; u.root.position.z += dz / dist * mv; u.moving = true;
+        u.dustT = (u.dustT || 0) - h; if (u.dustT <= 0) { u.dustT = 0.28; const back = u.rx * 0.8; dust.burst(u.root.position.x - dx / dist * back, u.root.position.z - dz / dist * back, 3, 0.7 + u.s); } }
       else { u.moving = false; u.cd -= h; if (u.cd <= 0) { u.cd = rand(0.85, 1.15); attack(u, t); } }
     }
     for (let i = 0; i < B.units.length; i++) for (let j = i + 1; j < B.units.length; j++) {
@@ -1461,7 +1580,7 @@ function showWinner(w) {
   $('#btnNew').onclick = toSetup;
 }
 function toSetup() {
-  phase = 'setup'; B = null; battleGroup.clear(); clearFx(); arena.scale.set(34, 26, 1); decorG.scale.setScalar(1); scene.fog.near = 70; scene.fog.far = 160; controls.maxDistance = 120; crowdShadow = true;
+  phase = 'setup'; B = null; battleGroup.clear(); clearFx(); arena.scale.set(34, 26, 1); decorG.scale.setScalar(1); scene.fog.density = 0.006; hoverClear(); hoverPads.length = 0; controls.maxDistance = 120; crowdShadow = true;
   ['#winner', '#battle', '#review', '#auction'].forEach(s => $(s).classList.add('hidden')); $('#confetti').innerHTML = '';
   viewShift(0); $('#setup').classList.remove('hidden'); stage.visible = true; spot.visible = true; buildPlatforms(+$('#groups').value); previewT = 99; stageCam('auction', 1.2);
 }
@@ -1484,33 +1603,148 @@ document.querySelectorAll('#bctrl [data-sp]').forEach(b => b.onclick = () => { i
 $('#btnCam').onclick = () => { if (B) B.auto = true; };
 controls.addEventListener('start', () => { if (B && phase === 'battle') B.auto = false; });
 
+// 6) KAPIŞ KAMERASI + EKRAN SALLANMASI
+// flyTo mevcut tween ile hedefe uçar; burada yakınlaşma, kamera ile hedef arasındaki mesafeyi kısaltarak yapılır,
+// böylece OrbitControls ve otomatik takip kamerasıyla çakışmaz.
+const camState = { active: false, t: 0, dur: 1.8, k0: 1, shake: 0, lastHit: -9, off: new THREE.Vector3() };
+function startBattleCamera(camera, zoom = 0.84) {
+  camState.active = true; camState.t = 0; camState.shake = 0;
+  // uzaktan başla, savaş kadrajına (B.dist) easeOutCubic ile yaklaş
+  controls.target.set(0, 0, 0);
+  camera.position.set(0, B.dist * 0.64, B.dist * 0.77).multiplyScalar(1 / zoom);
+  camState.from = camera.position.clone(); camState.to = new THREE.Vector3(0, B.dist * 0.64, B.dist * 0.77);
+}
+function addShake(amount = 0.4) { camState.shake = Math.max(camState.shake, amount); }
+let shakeClock = 0;
+function hitShake(a) { if (shakeClock - camState.lastHit < 0.45) return; camState.lastHit = shakeClock; addShake(a); }
+function tickBattleCamera(camera, dt) {
+  camState.t = Math.min(1, camState.t + dt / camState.dur);
+  const k = 1 - Math.pow(1 - camState.t, 3); // easeOutCubic
+  camera.position.lerpVectors(camState.from, camState.to, k);
+  if (camState.t >= 1) camState.active = false;
+}
+function applyShake(camera) {
+  camState.off.set(0, 0, 0);
+  if (camState.shake > 0.001) {
+    const a = camState.shake * Math.min(1, camera.position.distanceTo(controls.target) / 25);
+    camState.off.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, (Math.random() - 0.5) * a * 0.5);
+    camState.shake *= 0.9;
+  } else camState.shake = 0;
+  camera.position.add(camState.off);
+}
+function undoShake(camera) { camera.position.sub(camState.off); }
+controls.addEventListener('start', () => { camState.active = false; });
+
+// 7) TOZ PARÇACIKLARI (THREE.Points)
+function createDust(scene, count = 200) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) pos[i * 3 + 1] = -100;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const tex = canvasTex(32, 32, g => { const r = g.createRadialGradient(16, 16, 1, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
+  const mat = new THREE.PointsMaterial({ color: 0xd9c49a, size: 0.9, map: tex, transparent: true, opacity: 0.55, depthWrite: false });
+  const points = new THREE.Points(geo, mat); points.frustumCulled = false;
+  const vel = new Float32Array(count * 3), life = new Float32Array(count);
+  scene.add(points);
+  let cursor = 0;
+  return {
+    points: points, life: life,
+    burst(x, z, n = 40, sc = 1) {
+      for (let k = 0; k < n; k++) {
+        const i = cursor; cursor = (cursor + 1) % count;
+        pos.set([x + rand(-0.4, 0.4) * sc, 0.2 + Math.random() * 0.3, z + rand(-0.4, 0.4) * sc], i * 3);
+        vel.set([(Math.random() - 0.5) * 3 * sc, Math.random() * 1.6 * sc + 0.3, (Math.random() - 0.5) * 3 * sc], i * 3);
+        life[i] = 0.8 + Math.random() * 0.4;
+      }
+    },
+    alive() { let c = 0; for (let i = 0; i < count; i++) if (life[i] > 0) c++; return c; },
+    clear() { life.fill(0); for (let i = 0; i < count; i++) pos[i * 3 + 1] = -100; geo.attributes.position.needsUpdate = true; },
+    update(dt) {
+      for (let i = 0; i < count; i++) {
+        if (life[i] <= 0) { pos[i * 3 + 1] = -100; continue; }
+        life[i] -= dt;
+        vel[i * 3 + 1] -= dt * 1.5;
+        pos[i * 3] += vel[i * 3] * dt;
+        pos[i * 3 + 1] += vel[i * 3 + 1] * dt;
+        pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+const dust = createDust(scene, 600);
+
+// 4) HOVER: grup zemininin üstüne gelince parlar + tooltip
+const tooltipEl = $('#tooltip');
+const HRAY = new THREE.Raycaster(), HMOUSE = new THREE.Vector2();
+let hoverCur = null, hoverPtr = null;
+function hoverClear() {
+  if (hoverCur && hoverCur.userData.glow) hoverCur.userData.glow.material.opacity = 0;
+  hoverCur = null; tooltipEl.style.display = 'none';
+}
+function hoverFind(obj) { while (obj) { if (obj.userData && obj.userData.glow && hoverPads.includes(obj)) return obj; obj = obj.parent; } return null; }
+function hoverRefresh() {
+  if (!hoverPtr || !hoverPads.length || (phase !== 'review' && phase !== 'auction' && phase !== 'battle')) { if (hoverCur) hoverClear(); return; }
+  const rect = renderer.domElement.getBoundingClientRect();
+  HMOUSE.x = ((hoverPtr.x - rect.left) / rect.width) * 2 - 1;
+  HMOUSE.y = -((hoverPtr.y - rect.top) / rect.height) * 2 + 1;
+  scene.updateMatrixWorld();
+  HRAY.setFromCamera(HMOUSE, camera);
+  const hits = HRAY.intersectObjects(hoverPads.filter(p => { let o = p; while (o) { if (!o.visible) return false; o = o.parent; } return true; }).map(p => p.userData.base), false);
+  const pad = hits.length ? hits[0].object.userData.pad : null;
+  if (pad !== hoverCur) {
+    if (hoverCur) hoverCur.userData.glow.material.opacity = 0;
+    if (pad) pad.userData.glow.material.opacity = 0.25;
+    hoverCur = pad;
+  }
+  if (pad && pad.userData.info) {
+    const i = pad.userData.info, col = i.side === 'player' ? '#ff7a5c' : '#6fb6ff';
+    tooltipEl.style.display = 'block';
+    tooltipEl.style.borderColor = col;
+    tooltipEl.innerHTML = '<b class="tt" style="color:' + col + '">' + esc(i.ad) + '</b><div class="own">' + esc(i.sahip) + '</div>⭐ Güç: ' + i.guc + '<br>❤️ Can: ' + i.can + '<br>⚔️ Saldırı: ' + i.saldiri + '<br>⚡ Hız: ' + '⚡'.repeat(i.hiz);
+    const w = tooltipEl.offsetWidth, h = tooltipEl.offsetHeight;
+    let x = hoverPtr.x + 14, y = hoverPtr.y + 14;
+    if (x + w > innerWidth - 6) x = hoverPtr.x - w - 14;
+    if (y + h > innerHeight - 6) y = hoverPtr.y - h - 14;
+    tooltipEl.style.left = Math.max(4, x) + 'px'; tooltipEl.style.top = Math.max(4, y) + 'px';
+  } else tooltipEl.style.display = 'none';
+}
+renderer.domElement.addEventListener('pointermove', e => { hoverPtr = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerleave', () => { hoverPtr = null; hoverClear(); });
+renderer.domElement.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') hoverPtr = null; });
+
 // ================= DÖNGÜ =================
 let previewT = 99;
 const PERF = { n: 0, js: 0, rend: 0, dt: 0 };
 const clock = new THREE.Clock();
 function loop() {
   requestAnimationFrame(loop);
-  const dt = Math.min(clock.getDelta(), 0.1);
+  const dt = Math.min(clock.getDelta(), 0.1); shakeClock += dt;
   for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t += dt; const k = Math.min(1, tw.t / tw.dur); tw.fn(k); if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); } }
   if (phase === 'setup') { previewT += dt; if (previewT > 3) { previewT = 0; setShowcase(ANIMALS[randInt(0, ANIMALS.length - 1)], 0); } }
   const t0 = performance.now();
   showcase.rotation.y += dt * 0.7;
   if (phase === 'battle' && B) battleStep(dt);
   else { if (showCrowd) showCrowd.update(dt, {}); for (const s of ['player', 'ai']) for (const c of plats[s].crowds) c.update(dt, {}); }
-  updPuffs(dt);
+  updPuffs(dt); dust.update(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i]; f.life -= dt; f.o.position.addScaledVector(f.v, dt); const k = Math.max(0, f.life / f.max);
     f.o.material.opacity = k; if (f.grow) f.o.scale.setScalar(0.3 + (1 - k) * 0.6);
     if (f.life <= 0) { scene.remove(f.o); if (f.text) { f.o.material.map.dispose(); f.o.material.dispose(); } else f.o.material.dispose(); fx.splice(i, 1); }
   }
-  const t1 = performance.now(); controls.update(); renderer.render(scene, camera);
+  const t1 = performance.now(); controls.update();
+  if (phase === 'battle' && B && camState.active && B.auto) tickBattleCamera(camera, dt); else camState.active = false;
+  applyShake(camera);
+  hoverRefresh();
+  renderer.render(scene, camera);
+  undoShake(camera);
   const t2 = performance.now(); PERF.n++; PERF.js += t1 - t0; PERF.rend += t2 - t1; PERF.dt += dt;
 }
 let vShift = 0;
 function viewShift(f) { vShift = f; if (f) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * f, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; viewShift(vShift); renderer.setSize(innerWidth, innerHeight); });
 stageCam('auction', 0.01);
-window.HK = { scene: scene, camera: camera, get ST() { return ST; }, get B() { return B; }, PERF: PERF, renderer: renderer, simulate: function (sec) { for (let t = 0; t < sec && B && !B.over; t += 0.05) battleStep(0.05); updHud(); } };
+window.HK = { scene: scene, camera: camera, get ST() { return ST; }, get B() { return B; }, PERF: PERF, renderer: renderer, dust: function () { return dust; }, hoverPads: hoverPads, camState: camState, simulate: function (sec) { for (let t = 0; t < sec && B && !B.over; t += 0.05) battleStep(0.05); updHud(); } };
 loop();
 </script>
 </body>
